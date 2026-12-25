@@ -18,12 +18,17 @@ resource "yandex_serverless_container" "web" {
   memory             = 512
   cores              = 1
   concurrency        = 4
-  execution_timeout  = "60s"
+  execution_timeout  = "120s"
   service_account_id = yandex_iam_service_account.web.id
 
   image {
     url         = local.image_url
     environment = merge(local.common_env, { APP_MODULE = "app.main:create_app()" })
+  }
+
+  metadata_options {
+    aws_v1_http_endpoint = 1
+    gce_http_endpoint    = 1
   }
 
   secrets {
@@ -52,6 +57,11 @@ resource "yandex_serverless_container" "worker" {
   image {
     url         = local.image_url
     environment = merge(local.common_env, { APP_MODULE = "app.worker:create_app()" })
+  }
+
+  metadata_options {
+    aws_v1_http_endpoint = 1
+    gce_http_endpoint    = 1
   }
 
   secrets {

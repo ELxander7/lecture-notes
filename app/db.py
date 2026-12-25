@@ -72,18 +72,27 @@ class JobRepository:
         """Ленивое подключение: драйвер создаётся при первом обращении к базе."""
         if self._pool is None:
             driver = ydb.Driver(
-                endpoint=self._endpoint,
+                endpoint=self._endpoint.split("?", 1)[0].rstrip("/"),
                 database=self._database,
                 credentials=ydb.iam.MetadataUrlCredentials(),
             )
-            driver.wait(timeout=10)
+            driver.wait(timeout=90)
             self._driver = driver
             self._pool = ydb.SessionPool(driver)
+            self.ensure_schema()
         return self._pool
 
     def close(self) -> None:
         if self._driver is not None:
             self._driver.stop()
+
+    def _execute(self, query: str, params: dict | None = None):
+        """Выполняет запрос с повторами через пул сессий."""
+
+        def callee(session: ydb.Session):
+            return session.transaction().execute(query, params or {}, commit_tx=True)
+
+        return self._connect().retry_operation_sync(callee)
 
     def ensure_schema(self) -> None:
         """Создаёт таблицу, если её ещё нет."""
@@ -113,7 +122,7 @@ class JobRepository:
                 "", "", "", "", "", "", ""
             );
         """
-        self._connect().execute_with_retries(
+        self._execute(
             query,
             {
                 "$job_id": job_id,
@@ -130,7 +139,7 @@ class JobRepository:
             DECLARE $job_id AS Utf8;
             SELECT {", ".join(_JOB_COLUMNS)} FROM jobs WHERE job_id = $job_id;
         """
-        result_sets = self._connect().execute_with_retries(query, {"$job_id": job_id})
+        result_sets = self._execute(query, {"$job_id": job_id})
         rows = result_sets[0].rows
         if not rows:
             return None
@@ -138,10 +147,13 @@ class JobRepository:
 
     def list_jobs(self) -> list[dict]:
         query = f"""
-            SELECT {", ".join(_JOB_COLUMNS)} FROM jobs ORDER BY created_at DESC;
+            SELECT {", ".join(_JOB_COLUMNS)} FROM jobs;
         """
-        result_sets = self._connect().execute_with_retries(query)
-        return [{name: row[name] for name in _JOB_COLUMNS} for row in result_sets[0].rows]
+        result_sets = self._execute(query)
+        if not result_sets or not result_sets[0].rows:
+            return []
+        jobs = [{name: row[name] for name in _JOB_COLUMNS} for row in result_sets[0].rows]
+        return sorted(jobs, key=lambda job: job["created_at"], reverse=True)
 
     def update_job(self, job_id: str, **fields: str) -> None:
         unknown = set(fields) - _UPDATABLE
@@ -162,4 +174,4 @@ class JobRepository:
             "\n".join(declarations)
             + f"\nUPDATE jobs SET {', '.join(assignments)} WHERE job_id = $job_id;"
         )
-        self._connect().execute_with_retries(query, params)
+        self._execute(query, params)
