@@ -1,0 +1,40 @@
+openapi: 3.0.0
+info:
+  title: ${prefix}-lecture-notes
+  version: 1.0.0
+paths:
+  /:
+    get:
+      x-yc-apigateway-integration:
+        type: serverless_containers
+        container_id: ${container_id}
+        service_account_id: ${service_account_id}
+      responses:
+        "200":
+          description: OK
+  /jobs:
+    get:
+      x-yc-apigateway-integration:
+        type: serverless_containers
+        container_id: ${container_id}
+        service_account_id: ${service_account_id}
+      responses:
+        "200":
+          description: OK
+    post:
+      x-yc-apigateway-integration:
+        type: serverless_containers
+        container_id: ${container_id}
+        service_account_id: ${service_account_id}
+      responses:
+        "303":
+          description: Redirect
+  /healthz:
+    get:
+      x-yc-apigateway-integration:
+        type: serverless_containers
+        container_id: ${container_id}
+        service_account_id: ${service_account_id}
+      responses:
+        "200":
+          description: OK
