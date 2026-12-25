@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfplan
+terraform.tfvars
+*.auto.tfvars
+override.tf
+override.tf.json
+
+# Секреты и локальные настройки
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+key.json
+sa-key*.json
+
+# Артефакты задания
+*.mp4
+*.mkv
+*.mov
+*.wav
+*.ogg
+*.mp3
+*.pdf
+out/
+tmp/
+
+# ОС и редакторы
+.DS_Store
+.idea/
+.vscode/
