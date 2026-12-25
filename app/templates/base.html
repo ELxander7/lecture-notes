@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Генератор конспектов{% endblock %}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #1a1a1a; }
+    header { background: #fff; border-bottom: 1px solid #e3e5e8; padding: 16px 24px; }
+    header a { color: #1a1a1a; text-decoration: none; font-weight: 600; margin-right: 16px; }
+    main { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #e3e5e8; border-radius: 8px; padding: 20px; }
+    label { display: block; margin: 12px 0 4px; font-weight: 500; }
+    input[type=text], input[type=url] { width: 100%; padding: 8px; box-sizing: border-box;
+      border: 1px solid #c9ccd1; border-radius: 6px; }
+    button { margin-top: 16px; padding: 10px 18px; border: 0; border-radius: 6px;
+      background: #1a73e8; color: #fff; font-size: 15px; cursor: pointer; }
+    .error { background: #fdecea; border: 1px solid #f5c6c2; color: #a4281f;
+      padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e3e5e8;
+      font-size: 14px; vertical-align: top; }
+    th { background: #fafbfc; }
+    .status-error { color: #a4281f; }
+    .status-done { color: #1e7a34; }
+    .muted { color: #6b7280; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="{{ url_for('index') }}">Новая задача</a>
+    <a href="{{ url_for('jobs') }}">Список задач</a>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

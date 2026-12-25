@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Новая задача — Генератор конспектов{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Новый конспект</h1>
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ url_for('create_job') }}">
+    <label for="title">Название лекции</label>
+    <input type="text" id="title" name="title" value="{{ title }}" required>
+
+    <label for="video_url">Публичная ссылка на видео на Яндекс Диске</label>
+    <input type="url" id="video_url" name="video_url" value="{{ video_url }}" required>
+
+    <button type="submit">Создать конспект</button>
+  </form>
+</div>
+{% endblock %}

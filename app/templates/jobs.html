@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Список задач — Генератор конспектов{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Задачи</h1>
+  {% if jobs %}
+  <table>
+    <thead>
+      <tr>
+        <th>Создана</th>
+        <th>ID</th>
+        <th>Название</th>
+        <th>Ссылка на видео</th>
+        <th>Статус</th>
+        <th>PDF</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for job in jobs %}
+      <tr>
+        <td>{{ job.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+        <td class="muted">{{ job.job_id }}</td>
+        <td>{{ job.title }}</td>
+        <td><a href="{{ job.video_url }}" target="_blank" rel="noopener">ссылка</a></td>
+        <td>
+          {% if job.status == status_done %}
+            <span class="status-done">{{ job.status }}</span>
+          {% elif job.status == 'Ошибка' %}
+            <span class="status-error">{{ job.status }}</span>
+            {% if job.error_message %}<div class="muted">{{ job.error_message }}</div>{% endif %}
+          {% else %}
+            {{ job.status }}
+          {% endif %}
+        </td>
+        <td>
+          {% if job.status == status_done and job.pdf_object_key %}
+            <a href="#">скачать</a>
+          {% else %}
+            <span class="muted">—</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Задач пока нет.</p>
+  {% endif %}
+</div>
+{% endblock %}
