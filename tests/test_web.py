@@ -30,9 +30,17 @@ class FakeRepository:
         return sorted(self.jobs, key=lambda job: job["created_at"], reverse=True)
 
 
+class FakeQueue:
+    def __init__(self) -> None:
+        self.sent: list[dict] = []
+
+    def send(self, queue_url: str, payload: dict, delay_seconds: int = 0) -> None:
+        self.sent.append({"queue_url": queue_url, "payload": payload, "delay": delay_seconds})
+
+
 @pytest.fixture()
 def client():
-    app = create_app(repository=FakeRepository())
+    app = create_app(repository=FakeRepository(), queue=FakeQueue())
     app.config.update(TESTING=True)
     return app.test_client()
 
@@ -89,7 +97,7 @@ def test_jobs_sorted_newest_first(client) -> None:
             "pdf_object_key": "",
         },
     ]
-    app = create_app(repository=repo)
+    app = create_app(repository=repo, queue=FakeQueue())
     app.config.update(TESTING=True)
 
     body = app.test_client().get("/jobs").get_data(as_text=True)

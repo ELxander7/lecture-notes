@@ -4,13 +4,16 @@ from flask import Flask, redirect, render_template, request, url_for
 
 from app.config import Config
 from app.db import STATUS_DONE, JobRepository
+from app.queue import Queue
 
 
-def create_app(repository=None) -> Flask:
+def create_app(repository=None, queue=None) -> Flask:
     app = Flask(__name__)
     config = Config.from_env()
     repo = repository or JobRepository(config.ydb_endpoint, config.ydb_database)
     app.config["REPO"] = repo
+    app.config["QUEUE"] = queue or Queue()
+    app.config["CONFIG"] = config
 
     @app.get("/")
     def index():
@@ -32,7 +35,8 @@ def create_app(repository=None) -> Flask:
                 400,
             )
 
-        repo.create_job(title=title, video_url=video_url)
+        job_id = repo.create_job(title=title, video_url=video_url)
+        app.config["QUEUE"].send(config.queue_url_in, {"job_id": job_id, "stage": "validate"})
         return redirect(url_for("jobs"), code=303)
 
     @app.get("/jobs")
