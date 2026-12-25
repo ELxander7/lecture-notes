@@ -63,16 +63,27 @@ class JobRepository:
     """Хранилище задач в YDB."""
 
     def __init__(self, endpoint: str, database: str) -> None:
-        self._driver = ydb.Driver(
-            endpoint=endpoint,
-            database=database,
-            credentials=ydb.iam.MetadataUrlCredentials(),
-        )
-        self._driver.wait(timeout=10, fail_on_error=True)
-        self._pool = ydb.SessionPool(self._driver)
+        self._endpoint = endpoint
+        self._database = database
+        self._driver = None
+        self._pool = None
+
+    def _connect(self) -> ydb.SessionPool:
+        """Ленивое подключение: драйвер создаётся при первом обращении к базе."""
+        if self._pool is None:
+            driver = ydb.Driver(
+                endpoint=self._endpoint,
+                database=self._database,
+                credentials=ydb.iam.MetadataUrlCredentials(),
+            )
+            driver.wait(timeout=10)
+            self._driver = driver
+            self._pool = ydb.SessionPool(driver)
+        return self._pool
 
     def close(self) -> None:
-        self._driver.stop()
+        if self._driver is not None:
+            self._driver.stop()
 
     def ensure_schema(self) -> None:
         """Создаёт таблицу, если её ещё нет."""
@@ -81,7 +92,7 @@ class JobRepository:
             session.execute_scheme(SCHEMA)
 
         with contextlib.suppress(ydb.SchemeError):
-            self._pool.retry_operation_sync(callee)
+            self._connect().retry_operation_sync(callee)
 
     def create_job(self, title: str, video_url: str) -> str:
         job_id = str(uuid.uuid4())
@@ -102,7 +113,7 @@ class JobRepository:
                 "", "", "", "", "", "", ""
             );
         """
-        self._pool.execute_with_retries(
+        self._connect().execute_with_retries(
             query,
             {
                 "$job_id": job_id,
@@ -119,7 +130,7 @@ class JobRepository:
             DECLARE $job_id AS Utf8;
             SELECT {", ".join(_JOB_COLUMNS)} FROM jobs WHERE job_id = $job_id;
         """
-        result_sets = self._pool.execute_with_retries(query, {"$job_id": job_id})
+        result_sets = self._connect().execute_with_retries(query, {"$job_id": job_id})
         rows = result_sets[0].rows
         if not rows:
             return None
@@ -129,7 +140,7 @@ class JobRepository:
         query = f"""
             SELECT {", ".join(_JOB_COLUMNS)} FROM jobs ORDER BY created_at DESC;
         """
-        result_sets = self._pool.execute_with_retries(query)
+        result_sets = self._connect().execute_with_retries(query)
         return [{name: row[name] for name in _JOB_COLUMNS} for row in result_sets[0].rows]
 
     def update_job(self, job_id: str, **fields: str) -> None:
@@ -151,4 +162,4 @@ class JobRepository:
             "\n".join(declarations)
             + f"\nUPDATE jobs SET {', '.join(assignments)} WHERE job_id = $job_id;"
         )
-        self._pool.execute_with_retries(query, params)
+        self._connect().execute_with_retries(query, params)

@@ -5,14 +5,16 @@ from flask import Flask, redirect, render_template, request, url_for
 from app.config import Config
 from app.db import STATUS_DONE, JobRepository
 from app.queue import Queue
+from app.storage import Storage
 
 
-def create_app(repository=None, queue=None) -> Flask:
+def create_app(repository=None, queue=None, storage=None) -> Flask:
     app = Flask(__name__)
     config = Config.from_env()
     repo = repository or JobRepository(config.ydb_endpoint, config.ydb_database)
     app.config["REPO"] = repo
     app.config["QUEUE"] = queue or Queue()
+    app.config["STORAGE"] = storage or Storage(config.bucket_name)
     app.config["CONFIG"] = config
 
     @app.get("/")
@@ -41,11 +43,13 @@ def create_app(repository=None, queue=None) -> Flask:
 
     @app.get("/jobs")
     def jobs():
-        return render_template(
-            "jobs.html",
-            jobs=repo.list_jobs(),
-            status_done=STATUS_DONE,
-        )
+        items = repo.list_jobs()
+        storage = app.config["STORAGE"]
+        for job in items:
+            job["pdf_url"] = ""
+            if job["status"] == STATUS_DONE and job["pdf_object_key"]:
+                job["pdf_url"] = storage.presigned_url(job["pdf_object_key"])
+        return render_template("jobs.html", jobs=items, status_done=STATUS_DONE)
 
     @app.get("/healthz")
     def healthz():

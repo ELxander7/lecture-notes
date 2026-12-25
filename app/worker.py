@@ -48,3 +48,7 @@ def create_worker_app(repo=None, storage=None, queue=None, config=None) -> Flask
         return {"status": "ok"}
 
     return app
+
+
+# Имя для gunicorn: APP_MODULE=app.worker:create_app()
+create_app = create_worker_app
