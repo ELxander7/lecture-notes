@@ -11,7 +11,8 @@ class DiskError(Exception):
 
 def validate_public_link(url: str, timeout: int = 15) -> dict:
     """Проверяет, что ссылка ведёт на доступный MP4-файл, и возвращает метаданные."""
-    if not url.startswith("https://disk.yandex."):
+    allowed = ("https://disk.yandex.", "https://disk.360.yandex.")
+    if not url.startswith(allowed):
         raise DiskError("Ссылка на видеофайл некорректна: ожидается публичная ссылка Яндекс Диска.")
 
     try:

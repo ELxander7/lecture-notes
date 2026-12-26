@@ -55,51 +55,6 @@ def create_app(repository=None, queue=None, storage=None) -> Flask:
     def healthz():
         return {"status": "ok"}
 
-    @app.get("/debug")
-    def debug():
-        import socket
-        import time
-
-        import requests
-
-        out = {}
-        started = time.time()
-
-        try:
-            resp = requests.get(
-                "http://169.254.169.254/computeMetadata/v1/instance/"
-                "service-accounts/default/token",
-                headers={"Metadata-Flavor": "Google"},
-                timeout=5,
-            )
-            out["metadata"] = {"status": resp.status_code, "body": resp.text[:200]}
-        except Exception as exc:  # noqa: BLE001
-            out["metadata"] = f"{type(exc).__name__}: {exc}"
-
-        try:
-            sock = socket.create_connection(("ydb.serverless.yandexcloud.net", 2135), timeout=5)
-            sock.close()
-            out["tcp_ydb"] = "ok"
-        except Exception as exc:  # noqa: BLE001
-            out["tcp_ydb"] = f"{type(exc).__name__}: {exc}"
-
-        try:
-            import ydb
-
-            drv = ydb.Driver(
-                endpoint=config.ydb_endpoint.split("?", 1)[0].rstrip("/"),
-                database=config.ydb_database,
-                credentials=ydb.iam.MetadataUrlCredentials(),
-            )
-            drv.wait(timeout=15)
-            out["ydb_driver"] = "ok"
-            drv.stop()
-        except Exception as exc:  # noqa: BLE001
-            out["ydb_driver"] = f"{type(exc).__name__}: {exc}"
-
-        out["elapsed"] = round(time.time() - started, 2)
-        return out
-
     return app
 
 

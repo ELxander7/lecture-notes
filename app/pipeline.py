@@ -104,7 +104,7 @@ def stage_recognize(job_id: str, ctx: Context) -> None:
     operation_id = job.get("operation_id") or ""
 
     if not operation_id:
-        uri = f"s3://{ctx.config.bucket_name}/{job['audio_key']}"
+        uri = f"https://storage.yandexcloud.net/{ctx.config.bucket_name}/{job['audio_key']}"
         try:
             operation_id = speech.start_recognition(ctx.config.api_key, ctx.config.folder_id, uri)
         except speech.SpeechError as exc:

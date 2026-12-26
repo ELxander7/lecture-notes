@@ -5,8 +5,8 @@ locals {
     YDB_ENDPOINT     = yandex_ydb_database_serverless.jobs.ydb_full_endpoint
     YDB_DATABASE     = yandex_ydb_database_serverless.jobs.database_path
     BUCKET_NAME      = yandex_storage_bucket.notes.bucket
-    QUEUE_URL_IN     = "https://message-queue.api.cloud.yandex.net/${var.folder_id}/${yandex_message_queue.jobs_in.name}"
-    QUEUE_URL_STAGES = "https://message-queue.api.cloud.yandex.net/${var.folder_id}/${yandex_message_queue.jobs_stages.name}"
+    QUEUE_URL_IN     = yandex_message_queue.jobs_in.id
+    QUEUE_URL_STAGES = yandex_message_queue.jobs_stages.id
     YC_FOLDER_ID     = var.folder_id
     LLM_MODEL        = "yandexgpt-lite"
   }
@@ -34,13 +34,13 @@ resource "yandex_serverless_container" "web" {
   secrets {
     id                   = yandex_lockbox_secret.app.id
     version_id           = yandex_lockbox_secret_version.app.id
-    key                  = "web_access_key_id"
+    key                  = "worker_access_key_id"
     environment_variable = "AWS_ACCESS_KEY_ID"
   }
   secrets {
     id                   = yandex_lockbox_secret.app.id
     version_id           = yandex_lockbox_secret_version.app.id
-    key                  = "web_secret_access_key"
+    key                  = "worker_secret_access_key"
     environment_variable = "AWS_SECRET_ACCESS_KEY"
   }
 }
@@ -48,7 +48,7 @@ resource "yandex_serverless_container" "web" {
 resource "yandex_serverless_container" "worker" {
   name               = "${local.name_prefix}-worker"
   folder_id          = var.folder_id
-  memory             = 1024
+  memory             = 2048
   cores              = 2
   concurrency        = 1
   execution_timeout  = "600s"

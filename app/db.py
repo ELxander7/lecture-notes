@@ -59,6 +59,13 @@ _UPDATABLE = {
 }
 
 
+def _to_datetime(value):
+    """YDB возвращает Timestamp как микросекунды — приводим к datetime."""
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(value / 1_000_000, UTC)
+    return value
+
+
 class JobRepository:
     """Хранилище задач в YDB."""
 
@@ -90,7 +97,9 @@ class JobRepository:
         """Выполняет запрос с повторами через пул сессий."""
 
         def callee(session: ydb.Session):
-            return session.transaction().execute(query, params or {}, commit_tx=True)
+            prepared = session.prepare(query)
+            tx = session.transaction(ydb.SerializableReadWrite())
+            return tx.execute(prepared, parameters=params or {}, commit_tx=True)
 
         return self._connect().retry_operation_sync(callee)
 
@@ -107,7 +116,6 @@ class JobRepository:
         job_id = str(uuid.uuid4())
         query = """
             DECLARE $job_id AS Utf8;
-            DECLARE $created_at AS Timestamp;
             DECLARE $title AS Utf8;
             DECLARE $video_url AS Utf8;
             DECLARE $status AS Utf8;
@@ -118,7 +126,7 @@ class JobRepository:
                 transcript_key, summary_key, operation_id
             )
             VALUES (
-                $job_id, $created_at, $title, $video_url, $status, "",
+                $job_id, CurrentUtcTimestamp(), $title, $video_url, $status, "",
                 "", "", "", "", "", "", ""
             );
         """
@@ -126,7 +134,6 @@ class JobRepository:
             query,
             {
                 "$job_id": job_id,
-                "$created_at": datetime.now(UTC),
                 "$title": title,
                 "$video_url": video_url,
                 "$status": STATUS_QUEUED,
@@ -143,7 +150,10 @@ class JobRepository:
         rows = result_sets[0].rows
         if not rows:
             return None
-        return {name: rows[0][name] for name in _JOB_COLUMNS}
+        return {
+            name: _to_datetime(rows[0][name]) if name == "created_at" else rows[0][name]
+            for name in _JOB_COLUMNS
+        }
 
     def list_jobs(self) -> list[dict]:
         query = f"""
@@ -152,7 +162,13 @@ class JobRepository:
         result_sets = self._execute(query)
         if not result_sets or not result_sets[0].rows:
             return []
-        jobs = [{name: row[name] for name in _JOB_COLUMNS} for row in result_sets[0].rows]
+        jobs = [
+            {
+                name: _to_datetime(row[name]) if name == "created_at" else row[name]
+                for name in _JOB_COLUMNS
+            }
+            for row in result_sets[0].rows
+        ]
         return sorted(jobs, key=lambda job: job["created_at"], reverse=True)
 
     def update_job(self, job_id: str, **fields: str) -> None:
